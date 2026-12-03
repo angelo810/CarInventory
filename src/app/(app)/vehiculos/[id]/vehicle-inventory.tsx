@@ -29,6 +29,8 @@ import { matchesSearch, searchTokens } from "@/lib/text";
 import { AddPartTypesDialog } from "@/components/add-part-types-dialog";
 
 type Zone = "INTERIOR" | "MECHANICAL" | "EXTERIOR" | "DOCUMENTS" | "SCRAP" | "COMPLETE" | "OTHER";
+// pestaña de zona: una zona concreta o "ALL" = todas juntas
+type ZoneTab = Zone | "ALL";
 
 export type InventoryRow = {
   partTypeId: string;
@@ -56,6 +58,8 @@ const ZONES: { value: Zone; label: string }[] = [
   { value: "COMPLETE", label: "Completo" },
   { value: "OTHER", label: "Otras" },
 ];
+
+const ZONE_TABS: { value: ZoneTab; label: string }[] = [{ value: "ALL", label: "Todas las zonas" }];
 
 const FILTERS: { value: Filter; label: string }[] = [
   { value: "missing", label: "Por asignar" },
@@ -88,7 +92,7 @@ export function VehicleInventory({
   const [edits, setEdits] = useState<Record<string, { qty: number; price: string }>>(() =>
     Object.fromEntries(rows.map((r) => [r.partTypeId, { qty: r.available, price: r.price ? String(r.price) : "" }])),
   );
-  const [zone, setZone] = useState<Zone>("INTERIOR");
+  const [zone, setZone] = useState<ZoneTab>("INTERIOR");
   const [filter, setFilter] = useState<Filter>("missing");
   const [search, setSearch] = useState("");
   const [showAllExterior, setShowAllExterior] = useState(true);
@@ -180,22 +184,38 @@ export function VehicleInventory({
   // vendida directamente, así que se muestran todas juntas con el buscador.
   const groupBySold = filter === "sold";
 
+  // ¿Cumple la pieza el filtro de estado elegido (Por asignar, Disponibles, Vendidas...)?
+  const passesFilter = (r: InventoryRow, qty: number) => {
+    if (filter === "available") return qty > 0;
+    if (filter === "sold") return r.sold > 0;
+    if (filter === "missing") return qty === 0 && r.sold === 0 && r.other === 0 && !excluded.has(r.partTypeId);
+    if (filter === "excluded") return excluded.has(r.partTypeId) && qty === 0 && r.sold === 0 && r.other === 0;
+    return true;
+  };
+
   const visible = useMemo(() => {
     const q = searchTokens(search);
     return activeRows
       .filter((r) => {
-        if (!groupBySold && r.zone !== zone) return false;
+        if (!groupBySold && zone !== "ALL" && r.zone !== zone) return false;
         const e = edits[r.partTypeId];
         if (!groupBySold && zone === "EXTERIOR" && !showAllExterior && !r.kept && e.qty === 0 && r.sold === 0) return false;
         if (!matchesSearch(r.name, q)) return false;
-        if (filter === "available") return e.qty > 0;
-        if (filter === "sold") return r.sold > 0;
-        if (filter === "missing") return e.qty === 0 && r.sold === 0 && r.other === 0 && !excluded.has(r.partTypeId);
-        if (filter === "excluded") return excluded.has(r.partTypeId) && e.qty === 0 && r.sold === 0 && r.other === 0;
-        return true;
+        return passesFilter(r, e.qty);
       })
       .sort((a, b) => nameCollator.compare(a.name, b.name));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeRows, edits, zone, search, filter, showAllExterior, groupBySold, excluded]);
+
+  // Coincidencias de la búsqueda que están en OTRA zona (no se ven en la pestaña actual)
+  const inOtherZones = useMemo(() => {
+    const q = searchTokens(search);
+    if (zone === "ALL" || groupBySold || q.length === 0) return [];
+    return activeRows
+      .filter((r) => r.zone !== zone && matchesSearch(r.name, q) && passesFilter(r, edits[r.partTypeId]?.qty ?? 0))
+      .sort((a, b) => nameCollator.compare(a.name, b.name));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeRows, edits, zone, search, filter, groupBySold, excluded]);
 
   const hiddenAssigned = useMemo(() => {
     const q = searchTokens(search);
@@ -208,7 +228,8 @@ export function VehicleInventory({
   }, [activeRows, edits, search, filter, excluded]);
 
   const zoneCounts = useMemo(() => {
-    const c: Record<Zone, number> = {
+    const c: Record<ZoneTab, number> = {
+      ALL: 0,
       INTERIOR: 0,
       MECHANICAL: 0,
       EXTERIOR: 0,
@@ -217,7 +238,10 @@ export function VehicleInventory({
       COMPLETE: 0,
       OTHER: 0,
     };
-    for (const r of activeRows) c[r.zone] += edits[r.partTypeId].qty;
+    for (const r of activeRows) {
+      c[r.zone] += edits[r.partTypeId].qty;
+      c.ALL += edits[r.partTypeId].qty;
+    }
     return c;
   }, [activeRows, edits]);
 
@@ -312,9 +336,9 @@ export function VehicleInventory({
       </CardHeader>
       <CardContent className="space-y-4">
         {!groupBySold && (
-          <Tabs value={zone} onValueChange={(v) => setZone(v as Zone)}>
+          <Tabs value={zone} onValueChange={(v) => setZone(v as ZoneTab)}>
             <TabsList>
-              {ZONES.map((z) => (
+              {[...ZONE_TABS, ...ZONES].map((z) => (
                 <TabsTrigger key={z.value} value={z.value}>
                   {z.label}
                   <span className="ml-1.5 text-xs text-muted-foreground">{zoneCounts[z.value]}</span>
@@ -400,6 +424,11 @@ export function VehicleInventory({
                 >
                   <Pencil className="size-3.5" />
                 </Button>
+                {zone === "ALL" && (
+                  <Badge variant="outline" className="text-xs text-muted-foreground">
+                    {ZONES.find((z) => z.value === r.zone)?.label}
+                  </Badge>
+                )}
                 {r.sold > 0 && <Badge variant="destructive">{r.sold} vendida{r.sold > 1 ? "s" : ""}</Badge>}
                 {r.other > 0 && <Badge variant="secondary">{r.other} reservada{r.other > 1 ? "s" : ""}</Badge>}
                 {!has && r.sold === 0 && r.other === 0 && (
@@ -489,6 +518,31 @@ export function VehicleInventory({
             <p className="px-3 py-8 text-center text-sm text-muted-foreground">No hay piezas que coincidan.</p>
           )}
         </div>
+        {inOtherZones.length > 0 && (
+          <p className="rounded-md border border-sky-500/40 bg-sky-50 px-3 py-2 text-sm dark:bg-sky-950/30">
+            {inOtherZones.length === 1 ? (
+              <>
+                &quot;{inOtherZones[0].name}&quot; está en la zona{" "}
+                <b>{ZONES.find((z) => z.value === inOtherZones[0].zone)?.label}</b>, no en esta pestaña.{" "}
+              </>
+            ) : (
+              <>
+                Hay {inOtherZones.length} piezas con ese nombre en otras zonas (
+                {[...new Set(inOtherZones.map((r) => ZONES.find((z) => z.value === r.zone)?.label))].join(", ")}
+                ).{" "}
+              </>
+            )}
+            <button
+              type="button"
+              className="font-medium underline"
+              onClick={() => setZone(inOtherZones.length === 1 ? inOtherZones[0].zone : "ALL")}
+            >
+              {inOtherZones.length === 1
+                ? `Verla en ${ZONES.find((z) => z.value === inOtherZones[0].zone)?.label}`
+                : 'Verlas en "Todas las zonas"'}
+            </button>
+          </p>
+        )}
         {hiddenAssigned.length > 0 && (
           <p className="rounded-md border border-amber-500/40 bg-amber-50 px-3 py-2 text-sm dark:bg-amber-950/30">
             {hiddenAssigned.length === 1
@@ -566,7 +620,7 @@ export function VehicleInventory({
             onClick={() => {
               setExtras((p) => [
                 ...p,
-                { key: nextKey, name: "", zone: zone === "OTHER" ? "INTERIOR" : zone, qty: "1", price: "" },
+                { key: nextKey, name: "", zone: zone === "OTHER" || zone === "ALL" ? "INTERIOR" : zone, qty: "1", price: "" },
               ]);
               setNextKey((k) => k + 1);
             }}
@@ -790,7 +844,7 @@ export function VehicleInventory({
       </Dialog>
       <AddPartTypesDialog
         open={addOpen}
-        defaultZone={zone === "OTHER" ? "INTERIOR" : zone}
+        defaultZone={zone === "OTHER" || zone === "ALL" ? "INTERIOR" : zone}
         onClose={() => setAddOpen(false)}
         onAdded={(items) => {
           setAddedRows((prev) => [

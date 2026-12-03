@@ -177,7 +177,7 @@ export default async function DashboardPage() {
           tone={summary.profit >= 0 ? "emerald" : "amber"}
           label="Utilidad del mes"
           value={formatCurrency(summary.profit)}
-          hint="Ver finanzas"
+          hint="Con inversión y comisión restadas"
           valueClass={summary.profit >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-destructive"}
         />
       </section>

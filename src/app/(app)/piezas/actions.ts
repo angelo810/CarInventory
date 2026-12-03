@@ -8,7 +8,7 @@ import { generateSku } from "@/lib/sku";
 import { PartCondition, PartStatus } from "@/generated/prisma/enums";
 import { assertAdmin } from "@/lib/auth-guard";
 import { getActiveBusiness } from "@/lib/business";
-import { isZone, zoneFromCategory, type PartZoneValue } from "@/lib/zone";
+import { ZONE_OPTIONS, isZone, zoneFromCategory, type PartZoneValue } from "@/lib/zone";
 import { inferCategory } from "@/lib/categorize";
 import { del, put } from "@vercel/blob";
 
@@ -350,7 +350,8 @@ export async function addCatalogPartTypes(
   for (const name of clean) {
     const found = sameName.find((t) => key(t.name) === key(name));
     if (found?.catalog && found.zone) {
-      existing.push(found.name);
+      const where = ZONE_OPTIONS.find((z) => z.value === found.zone)?.label;
+      existing.push(where ? `${found.name} (zona ${where})` : found.name);
       continue;
     }
     const type = found

@@ -50,7 +50,8 @@ function AddForm({ defaultZone, defaultName, onClose, onAdded }: Props) {
       }
       if (result.existing?.length) {
         toast.info(
-          `Ya existían en el catálogo: ${result.existing.join(", ")}. Si no la ves en "Por asignar", este vehículo ya la tiene asignada (mírala en "Todas").`,
+          `Ya existía: ${result.existing.join(", ")}. Búscala en esa zona. Si no sale en "Por asignar", este vehículo ya la tiene asignada o la marcaste como "No está". Para cambiarla de zona: Piezas → Organizar tipos.`,
+          { duration: 9000 },
         );
       }
       if (created.length || !result.existing?.length) onClose();

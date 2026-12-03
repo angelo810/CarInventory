@@ -76,8 +76,14 @@ export default async function FinanzasPage({
     .filter((r) => r.pieces > 0 || vehicleId)
     .sort((a, b) => b.revenue - a.revenue);
   const totals = shownRows.reduce(
-    (t, r) => ({ pieces: t.pieces + r.pieces, revenue: t.revenue + r.revenue, cost: t.cost + r.cost, profit: t.profit + r.profit }),
-    { pieces: 0, revenue: 0, cost: 0, profit: 0 },
+    (t, r) => ({
+      pieces: t.pieces + r.pieces,
+      revenue: t.revenue + r.revenue,
+      cost: t.cost + r.cost,
+      commission: t.commission + r.commission,
+      profit: t.profit + r.profit,
+    }),
+    { pieces: 0, revenue: 0, cost: 0, commission: 0, profit: 0 },
   );
   const selected = vehicleId ? profitability.rows.find((r) => r.id === vehicleId) : undefined;
   const byZone = new Map<string, { count: number; revenue: number }>();
@@ -99,10 +105,11 @@ export default async function FinanzasPage({
         <p className="text-sm text-muted-foreground">Resumen del mes actual, rentabilidad por vehículo y gastos.</p>
       </div>
 
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
         <Kpi label="Ingresos (mes)" value={formatCurrency(summary.income)} />
         <Kpi label="Costos (vehículos + desmantelaje)" value={formatCurrency(summary.totalCosts)} />
         <Kpi label="Gastos operativos" value={formatCurrency(summary.operatingExpenses)} />
+        <Kpi label={`Comisión ${COMMISSION_RATE * 100}% (mes)`} value={formatCurrency(summary.commission)} />
         <Kpi
           label="Utilidad neta"
           value={formatCurrency(summary.profit)}
@@ -114,8 +121,8 @@ export default async function FinanzasPage({
         <CardHeader>
           <CardTitle className="text-base">Rentabilidad por vehículo</CardTitle>
           <p className="text-sm text-muted-foreground">
-            Suma de todo lo vendido de las piezas de cada auto. El costo es la compra del vehículo más sus gastos (no
-            depende del rango de fechas).
+            Ganancia = lo vendido de las piezas de cada auto, menos la inversión (compra más gastos del vehículo, que no
+            depende del rango de fechas), menos el {COMMISSION_RATE * 100}% de comisión sobre lo vendido.
           </p>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -156,10 +163,11 @@ export default async function FinanzasPage({
           </form>
 
           {selected && (
-            <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
               <Kpi label={`Generó ${selected.name}`} value={formatCurrency(selected.revenue)} />
               <Kpi label="Piezas vendidas" value={String(selected.pieces)} />
-              <Kpi label="Costo del vehículo" value={formatCurrency(selected.cost)} />
+              <Kpi label="Inversión + gastos" value={formatCurrency(selected.cost)} />
+              <Kpi label={`Comisión ${COMMISSION_RATE * 100}%`} value={formatCurrency(selected.commission)} />
               <Kpi
                 label="Ganancia"
                 value={formatCurrency(selected.profit)}
@@ -179,7 +187,8 @@ export default async function FinanzasPage({
                   <TableHead>Vehículo</TableHead>
                   <TableHead className="text-right">Piezas vendidas</TableHead>
                   <TableHead className="text-right">Generó</TableHead>
-                  <TableHead className="text-right">Costo</TableHead>
+                  <TableHead className="text-right">Inversión + gastos</TableHead>
+                  <TableHead className="text-right">Comisión ({COMMISSION_RATE * 100}%)</TableHead>
                   <TableHead className="text-right">Ganancia</TableHead>
                 </TableRow>
               </TableHeader>
@@ -194,6 +203,7 @@ export default async function FinanzasPage({
                     <TableCell className="text-right">{r.pieces}</TableCell>
                     <TableCell className="text-right font-medium">{formatCurrency(r.revenue)}</TableCell>
                     <TableCell className="text-right">{formatCurrency(r.cost)}</TableCell>
+                    <TableCell className="text-right">{formatCurrency(r.commission)}</TableCell>
                     <TableCell className={`text-right ${r.profit < 0 ? "text-destructive" : "text-emerald-600"}`}>
                       {formatCurrency(r.profit)}
                     </TableCell>
@@ -201,7 +211,7 @@ export default async function FinanzasPage({
                 ))}
                 {shownRows.length === 0 && (
                   <TableRow>
-                    <TableCell colSpan={5} className="text-center text-muted-foreground py-8">
+                    <TableCell colSpan={6} className="text-center text-muted-foreground py-8">
                       No hay ventas en ese filtro.
                     </TableCell>
                   </TableRow>
@@ -213,6 +223,7 @@ export default async function FinanzasPage({
                   <TableCell className="text-right font-semibold">{totals.pieces}</TableCell>
                   <TableCell className="text-right font-semibold">{formatCurrency(totals.revenue)}</TableCell>
                   <TableCell className="text-right font-semibold">{formatCurrency(totals.cost)}</TableCell>
+                  <TableCell className="text-right font-semibold">{formatCurrency(totals.commission)}</TableCell>
                   <TableCell className="text-right font-semibold">{formatCurrency(totals.profit)}</TableCell>
                 </TableRow>
               </TableFooter>

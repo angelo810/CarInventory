@@ -3,6 +3,8 @@ import type { Business } from "@/generated/prisma/enums";
 
 export type Period = { from: Date; to: Date };
 
+export const COMMISSION_RATE = 0.1; // 10% de lo vendido, pagado normalmente a fin de mes
+
 export function currentMonthPeriod(): Period {
   const now = new Date();
   const from = new Date(now.getFullYear(), now.getMonth(), 1);
@@ -34,9 +36,10 @@ export async function getFinancialSummary({ from, to }: Period, business: Busine
   const dismantlingCosts = Number(dismantlingAgg._sum.amount ?? 0);
   const operatingExpenses = Number(operatingAgg._sum.amount ?? 0);
   const totalCosts = vehicleCosts + dismantlingCosts;
-  const profit = income - totalCosts - operatingExpenses;
+  const commission = income * COMMISSION_RATE;
+  const profit = income - totalCosts - operatingExpenses - commission;
 
-  return { income, vehicleCosts, dismantlingCosts, operatingExpenses, totalCosts, profit };
+  return { income, vehicleCosts, dismantlingCosts, operatingExpenses, totalCosts, commission, profit };
 }
 
 export async function getMonthlySales(business: Business, months = 6) {
@@ -94,8 +97,9 @@ export type VehicleRow = {
   year: number;
   pieces: number;
   revenue: number;
-  cost: number;
-  profit: number;
+  cost: number; // inversión (compra) + gastos del vehículo
+  commission: number;
+  profit: number; // ventas - costo - comisión
 };
 
 // Ingresos por vehículo (suma de todo lo vendido de sus piezas) en un rango de fechas opcional.
@@ -131,6 +135,7 @@ export async function getVehicleProfitability(business: Business, range?: { from
   const rows: VehicleRow[] = vehicles.map((v) => {
     const a = agg.get(v.id) ?? { pieces: 0, revenue: 0 };
     const cost = Number(v.purchaseCost) + (expenseByVehicle.get(v.id) ?? 0);
+    const commission = a.revenue * COMMISSION_RATE;
     return {
       id: v.id,
       name: `${v.brand} ${v.model}`,
@@ -138,14 +143,13 @@ export async function getVehicleProfitability(business: Business, range?: { from
       pieces: a.pieces,
       revenue: a.revenue,
       cost,
-      profit: a.revenue - cost,
+      commission,
+      profit: a.revenue - cost - commission,
     };
   });
 
   return { rows, unassigned };
 }
-
-export const COMMISSION_RATE = 0.1; // 10% de lo vendido, pagado normalmente a fin de mes
 
 export type EmployeeRow = {
   id: string;

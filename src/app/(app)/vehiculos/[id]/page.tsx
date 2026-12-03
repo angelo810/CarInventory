@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatCurrency, formatDate } from "@/lib/format";
+import { COMMISSION_RATE } from "@/lib/finance";
 import { StatusSelect } from "./status-select";
 import { VehicleInventory, type InventoryRow } from "./vehicle-inventory";
 
@@ -45,7 +46,8 @@ export default async function VehiculoDetailPage({
     (sum, p) => sum + p.saleItems.reduce((s, si) => s + Number(si.priceSold), 0),
     0,
   );
-  const netProfit = recovered - totalCost;
+  const commission = recovered * COMMISSION_RATE;
+  const netProfit = recovered - totalCost - commission;
   const soldCount = vehicle.parts.filter((p) => p.status === "SOLD").length;
   const availableCount = vehicle.parts.filter((p) => p.status === "AVAILABLE").length;
 
@@ -109,9 +111,10 @@ export default async function VehiculoDetailPage({
         </div>
       </div>
 
-      <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
-        <Kpi label="Costo total" value={formatCurrency(totalCost)} />
-        <Kpi label="Recuperado" value={formatCurrency(recovered)} />
+      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
+        <Kpi label={additionalExpenses > 0 ? "Inversión + gastos" : "Inversión"} value={formatCurrency(totalCost)} />
+        <Kpi label="Vendido" value={formatCurrency(recovered)} />
+        <Kpi label={`Comisión ${COMMISSION_RATE * 100}%`} value={formatCurrency(commission)} />
         <Kpi
           label="Utilidad neta"
           value={formatCurrency(netProfit)}
