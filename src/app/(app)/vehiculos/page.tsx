@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { sourceVehicleStatusLabels } from "@/lib/labels";
+import { ADJUSTMENT_PART_NAME } from "@/lib/adjustment";
 import { Pencil, Plus } from "lucide-react";
 import { DeleteVehicleButton } from "./delete-vehicle-button";
 
@@ -15,7 +16,7 @@ export default async function VehiculosPage() {
   const vehicles = await prisma.sourceVehicle.findMany({
     where: { business },
     orderBy: { purchaseDate: "desc" },
-    include: { _count: { select: { parts: true } } },
+    include: { _count: { select: { parts: { where: { partType: { name: { not: ADJUSTMENT_PART_NAME } } } } } } },
   });
 
   return (

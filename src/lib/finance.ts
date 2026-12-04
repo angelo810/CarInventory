@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { ADJUSTMENT_PART_NAME } from "@/lib/adjustment";
 import type { Business } from "@/generated/prisma/enums";
 
 export type Period = { from: Date; to: Date };
@@ -73,7 +74,7 @@ export async function getMonthlySales(business: Business, months = 6) {
 
 export async function getTopSellingParts(business: Business, limit = 5) {
   const items = await prisma.saleItem.findMany({
-    where: { sale: { business } },
+    where: { sale: { business }, part: { partType: { name: { not: ADJUSTMENT_PART_NAME } } } },
     include: { part: { include: { partType: true } } },
   });
 
@@ -111,7 +112,7 @@ export async function getVehicleProfitability(business: Business, range?: { from
     prisma.sourceVehicle.findMany({ where: { business }, orderBy: [{ brand: "asc" }, { model: "asc" }] }),
     prisma.saleItem.findMany({
       where: { sale: { business, ...dateFilter } },
-      select: { priceSold: true, part: { select: { sourceVehicleId: true } } },
+      select: { priceSold: true, part: { select: { sourceVehicleId: true, partType: { select: { name: true } } } } },
     }),
     prisma.expense.groupBy({ by: ["sourceVehicleId"], _sum: { amount: true }, where: { business } }),
   ]);
@@ -122,12 +123,13 @@ export async function getVehicleProfitability(business: Business, range?: { from
   for (const it of items) {
     const id = it.part.sourceVehicleId;
     const price = Number(it.priceSold);
+    const piece = it.part.partType.name === ADJUSTMENT_PART_NAME ? 0 : 1; // un ajuste suma dinero, no piezas
     if (!id) {
-      unassigned = { pieces: unassigned.pieces + 1, revenue: unassigned.revenue + price };
+      unassigned = { pieces: unassigned.pieces + piece, revenue: unassigned.revenue + price };
       continue;
     }
     const a = agg.get(id) ?? { pieces: 0, revenue: 0 };
-    a.pieces += 1;
+    a.pieces += piece;
     a.revenue += price;
     agg.set(id, a);
   }
@@ -167,13 +169,18 @@ export async function getEmployeeSales(business: Business, range?: { from?: Date
 
   const sales = await prisma.sale.findMany({
     where: dateFilter ? { business, saleDate: dateFilter } : { business },
-    select: { totalAmount: true, employee: { select: { id: true, name: true } } },
+    select: { totalAmount: true, notes: true, employee: { select: { id: true, name: true } } },
   });
 
   const agg = new Map<string, EmployeeRow>();
   let unassigned = { salesCount: 0, revenue: 0 };
+  let adjustments = 0; // ajustes de cuadre con Excel: no son ventas de nadie
   for (const s of sales) {
     const amount = Number(s.totalAmount);
+    if (s.notes?.startsWith(ADJUSTMENT_PART_NAME)) {
+      adjustments += amount;
+      continue;
+    }
     if (!s.employee) {
       unassigned = { salesCount: unassigned.salesCount + 1, revenue: unassigned.revenue + amount };
       continue;
@@ -188,7 +195,7 @@ export async function getEmployeeSales(business: Business, range?: { from?: Date
     .map((r) => ({ ...r, commission: r.revenue * COMMISSION_RATE }))
     .sort((a, b) => b.revenue - a.revenue);
 
-  return { rows, unassigned };
+  return { rows, unassigned, adjustments };
 }
 
 export async function getVehicleSales(vehicleId: string, range?: { from?: Date; to?: Date }) {

@@ -20,6 +20,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { formatCurrency, formatDate, formatDateTime } from "@/lib/format";
 import { currentMonthPeriod, getFinancialSummary } from "@/lib/finance";
+import { ADJUSTMENT_PART_NAME } from "@/lib/adjustment";
 
 const STALE_DAYS = 90;
 
@@ -75,7 +76,7 @@ export default async function DashboardPage() {
       where: { business },
       orderBy: { purchaseDate: "desc" },
       take: 5,
-      select: { id: true, brand: true, model: true, year: true, color: true, purchaseDate: true, _count: { select: { parts: true } } },
+      select: { id: true, brand: true, model: true, year: true, color: true, purchaseDate: true, _count: { select: { parts: { where: { partType: { name: { not: ADJUSTMENT_PART_NAME } } } } } } },
     }),
   ]);
 

@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { expenseCategoryLabels } from "@/lib/labels";
+import { ADJUSTMENT_PART_NAME } from "@/lib/adjustment";
 import {
   COMMISSION_RATE,
   currentMonthPeriod,
@@ -73,7 +74,7 @@ export default async function FinanzasPage({
   ]);
 
   const shownRows = (vehicleId ? profitability.rows.filter((r) => r.id === vehicleId) : profitability.rows)
-    .filter((r) => r.pieces > 0 || vehicleId)
+    .filter((r) => r.pieces > 0 || r.revenue !== 0 || vehicleId)
     .sort((a, b) => b.revenue - a.revenue);
   const totals = shownRows.reduce(
     (t, r) => ({
@@ -88,6 +89,7 @@ export default async function FinanzasPage({
   const selected = vehicleId ? profitability.rows.find((r) => r.id === vehicleId) : undefined;
   const byZone = new Map<string, { count: number; revenue: number }>();
   for (const s of vehicleSales) {
+    if (s.name === ADJUSTMENT_PART_NAME) continue;
     const key = s.zone ? ZONE_LABELS[s.zone] : "Otras";
     const z = byZone.get(key) ?? { count: 0, revenue: 0 };
     z.count += 1;
@@ -329,6 +331,12 @@ export default async function FinanzasPage({
               </TableFooter>
             )}
           </Table>
+          {Math.abs(employeeSales.adjustments) > 0.005 && (
+            <p className="px-6 py-3 text-xs text-muted-foreground">
+              Los ajustes de cuadre con Excel suman {formatCurrency(employeeSales.adjustments)} y no se atribuyen a ningún
+              empleado.
+            </p>
+          )}
           {employeeSales.unassigned.salesCount > 0 && (
             <p className="px-6 py-3 text-xs text-muted-foreground">
               Además hay {employeeSales.unassigned.salesCount} ventas sin empleado asignado por{" "}

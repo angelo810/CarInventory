@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { COMMISSION_RATE } from "@/lib/finance";
+import { ADJUSTMENT_PART_NAME } from "@/lib/adjustment";
 import { StatusSelect } from "./status-select";
 import { VehicleInventory, type InventoryRow } from "./vehicle-inventory";
 
@@ -48,8 +49,10 @@ export default async function VehiculoDetailPage({
   );
   const commission = recovered * COMMISSION_RATE;
   const netProfit = recovered - totalCost - commission;
-  const soldCount = vehicle.parts.filter((p) => p.status === "SOLD").length;
-  const availableCount = vehicle.parts.filter((p) => p.status === "AVAILABLE").length;
+  // los ajustes de cuadre suman en lo vendido, pero no son piezas
+  const pieces = vehicle.parts.filter((p) => p.partType.name !== ADJUSTMENT_PART_NAME);
+  const soldCount = pieces.filter((p) => p.status === "SOLD").length;
+  const availableCount = pieces.filter((p) => p.status === "AVAILABLE").length;
 
   // Una fila por tipo de pieza: las del catálogo (traiga o no el auto) + las propias de este vehículo
   const rows = new Map<string, InventoryRow>();
@@ -66,7 +69,7 @@ export default async function VehiculoDetailPage({
       price: 0,
     });
   }
-  for (const p of vehicle.parts) {
+  for (const p of pieces) {
     let row = rows.get(p.partTypeId);
     if (!row) {
       row = {
@@ -121,7 +124,7 @@ export default async function VehiculoDetailPage({
           tone={netProfit >= 0 ? "positive" : "negative"}
         />
         <Kpi label="Disponibles" value={String(availableCount)} />
-        <Kpi label="Vendidas" value={`${soldCount} / ${vehicle.parts.length}`} />
+        <Kpi label="Vendidas" value={`${soldCount} / ${pieces.length}`} />
       </div>
 
       {nuevo && (
