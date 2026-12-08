@@ -43,28 +43,20 @@ export async function getFinancialSummary({ from, to }: Period, business: Busine
   return { income, vehicleCosts, dismantlingCosts, operatingExpenses, totalCosts, commission, profit };
 }
 
-// Ventas de todos los meses, desde la primera venta hasta hoy. Los ajustes de cuadre con Excel no
-// entran: son de un año completo y no de un mes.
-export async function getMonthlySales(business: Business) {
-  const all = await prisma.sale.findMany({
-    where: { business },
-    select: { saleDate: true, totalAmount: true, notes: true },
-    orderBy: { saleDate: "asc" },
+// Ventas de cada mes (enero a diciembre) de un año.
+export async function getMonthlySales(business: Business, year: number) {
+  const sales = await prisma.sale.findMany({
+    where: { business, saleDate: { gte: new Date(year, 0, 1), lt: new Date(year + 1, 0, 1) } },
+    select: { saleDate: true, totalAmount: true },
   });
-  const sales = all.filter((s) => !s.notes?.startsWith(ADJUSTMENT_PART_NAME));
 
-  const monthIndex = (d: Date) => d.getFullYear() * 12 + d.getMonth();
-  const now = monthIndex(new Date());
-  const first = sales.length ? monthIndex(sales[0].saleDate) : now;
-  const last = Math.max(now, sales.length ? monthIndex(sales[sales.length - 1].saleDate) : now);
+  const months = Array.from({ length: 12 }, (_, i) => ({
+    label: new Date(year, i, 1).toLocaleDateString("es-EC", { month: "short" }),
+    total: 0,
+  }));
+  for (const sale of sales) months[sale.saleDate.getMonth()].total += Number(sale.totalAmount);
 
-  const months = Array.from({ length: last - first + 1 }, (_, i) => {
-    const d = new Date(Math.floor((first + i) / 12), (first + i) % 12, 1);
-    return { label: d.toLocaleDateString("es-EC", { month: "short", year: "2-digit" }), total: 0 };
-  });
-  for (const sale of sales) months[monthIndex(sale.saleDate) - first].total += Number(sale.totalAmount);
-
-  return { months, hasAdjustments: sales.length < all.length };
+  return months;
 }
 
 export async function getTopSellingParts(business: Business, limit = 5) {
