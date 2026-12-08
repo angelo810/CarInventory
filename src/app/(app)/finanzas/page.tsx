@@ -64,7 +64,7 @@ export default async function FinanzasPage({
 
   const [summary, monthlySales, topParts, expenses, vehicles, profitability, vehicleSales, employeeSales] = await Promise.all([
     getFinancialSummary(period, business),
-    getMonthlySales(business, 6),
+    getMonthlySales(business),
     getTopSellingParts(business, 5),
     prisma.expense.findMany({ where: { business }, orderBy: { date: "desc" }, take: 20, include: { sourceVehicle: true } }),
     prisma.sourceVehicle.findMany({ where: { business }, orderBy: { purchaseDate: "desc" } }),
@@ -347,12 +347,17 @@ export default async function FinanzasPage({
       </Card>
 
       <div className="grid md:grid-cols-2 gap-4">
-        <Card>
+        <Card className="min-w-0">
           <CardHeader>
             <CardTitle className="text-base">Ventas por mes</CardTitle>
           </CardHeader>
           <CardContent>
-            <MonthlySalesChart data={monthlySales} />
+            <MonthlySalesChart data={monthlySales.months} />
+            {monthlySales.hasAdjustments && (
+              <p className="mt-2 text-xs text-muted-foreground">
+                No incluye los ajustes de cuadre con Excel, porque son de un año completo y no de un mes.
+              </p>
+            )}
           </CardContent>
         </Card>
 

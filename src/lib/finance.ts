@@ -43,33 +43,28 @@ export async function getFinancialSummary({ from, to }: Period, business: Busine
   return { income, vehicleCosts, dismantlingCosts, operatingExpenses, totalCosts, commission, profit };
 }
 
-export async function getMonthlySales(business: Business, months = 6) {
-  const now = new Date();
-  const start = new Date(now.getFullYear(), now.getMonth() - (months - 1), 1);
-
-  const sales = await prisma.sale.findMany({
-    where: { business, saleDate: { gte: start } },
-    select: { saleDate: true, totalAmount: true },
+// Ventas de todos los meses, desde la primera venta hasta hoy. Los ajustes de cuadre con Excel no
+// entran: son de un año completo y no de un mes.
+export async function getMonthlySales(business: Business) {
+  const all = await prisma.sale.findMany({
+    where: { business },
+    select: { saleDate: true, totalAmount: true, notes: true },
+    orderBy: { saleDate: "asc" },
   });
+  const sales = all.filter((s) => !s.notes?.startsWith(ADJUSTMENT_PART_NAME));
 
-  const buckets: { key: string; label: string; total: number }[] = [];
-  for (let i = 0; i < months; i++) {
-    const d = new Date(now.getFullYear(), now.getMonth() - (months - 1) + i, 1);
-    buckets.push({
-      key: `${d.getFullYear()}-${d.getMonth()}`,
-      label: d.toLocaleDateString("es-EC", { month: "short", year: "2-digit" }),
-      total: 0,
-    });
-  }
+  const monthIndex = (d: Date) => d.getFullYear() * 12 + d.getMonth();
+  const now = monthIndex(new Date());
+  const first = sales.length ? monthIndex(sales[0].saleDate) : now;
+  const last = Math.max(now, sales.length ? monthIndex(sales[sales.length - 1].saleDate) : now);
 
-  for (const sale of sales) {
-    const d = new Date(sale.saleDate);
-    const key = `${d.getFullYear()}-${d.getMonth()}`;
-    const bucket = buckets.find((b) => b.key === key);
-    if (bucket) bucket.total += Number(sale.totalAmount);
-  }
+  const months = Array.from({ length: last - first + 1 }, (_, i) => {
+    const d = new Date(Math.floor((first + i) / 12), (first + i) % 12, 1);
+    return { label: d.toLocaleDateString("es-EC", { month: "short", year: "2-digit" }), total: 0 };
+  });
+  for (const sale of sales) months[monthIndex(sale.saleDate) - first].total += Number(sale.totalAmount);
 
-  return buckets;
+  return { months, hasAdjustments: sales.length < all.length };
 }
 
 export async function getTopSellingParts(business: Business, limit = 5) {
