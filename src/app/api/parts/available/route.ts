@@ -51,7 +51,7 @@ export async function GET(req: NextRequest) {
 
   const groups = new Map<
     string,
-    { key: string; name: string; vehicle: string; price: string; ids: string[] }
+    { key: string; name: string; vehicle: string; price: string; ids: string[]; partTypeId: string; imageUrl: string | null }
   >();
   for (const p of parts) {
     const key = `${p.partTypeId}:${p.sourceVehicleId ?? "-"}:${p.price.toString()}`;
@@ -61,6 +61,8 @@ export async function GET(req: NextRequest) {
       vehicle: p.sourceVehicle ? `${p.sourceVehicle.brand} ${p.sourceVehicle.model}` : "Sin auto",
       price: p.price.toString(),
       ids: [],
+      partTypeId: p.partTypeId,
+      imageUrl: p.partType.imageUrl,
     };
     g.ids.push(p.id);
     groups.set(key, g);

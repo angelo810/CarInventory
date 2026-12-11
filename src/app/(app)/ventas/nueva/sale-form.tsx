@@ -2,7 +2,7 @@
 
 import { useActionState, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { Loader2, PackageCheck, Plus, Search, Trash2 } from "lucide-react";
+import { ImageOff, Loader2, Minus, PackageCheck, Plus, Search, Trash2 } from "lucide-react";
 import { createSale } from "../actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -12,19 +12,32 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { formatCurrency } from "@/lib/format";
+import { partImageSrc } from "@/lib/part-image";
 import { paymentMethodLabels } from "@/lib/labels";
 import { PaymentMethod } from "@/generated/prisma/enums";
 
 type Line = {
   key: number;
   partId?: string; // pieza del inventario
+  ids?: string[]; // las unidades iguales disponibles al elegirla (para vender varias a la vez)
+  qty: number; // cuántas unidades se venden en esta línea
   name: string;
   vehicleLabel?: string;
+  partTypeId?: string; // para mostrar la foto de la pieza
+  imageUrl?: string | null;
   sourceVehicleId: string;
   priceSold: string;
 };
 
-type Group = { key: string; name: string; vehicle: string; price: string; ids: string[] };
+type Group = {
+  key: string;
+  name: string;
+  vehicle: string;
+  price: string;
+  ids: string[];
+  partTypeId: string;
+  imageUrl: string | null;
+};
 
 const NONE = "__none__";
 
@@ -50,10 +63,10 @@ export function SaleForm({
   const [resultsOpen, setResultsOpen] = useState(false); // la lista flotante de resultados
   const debounce = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const total = useMemo(() => lines.reduce((s, l) => s + (Number(l.priceSold) || 0), 0), [lines]);
+  const total = useMemo(() => lines.reduce((s, l) => s + (Number(l.priceSold) || 0) * (l.partId ? l.qty : 1), 0), [lines]);
   const vehicleItems = { [NONE]: "Sin auto", ...Object.fromEntries(vehicles.map((v) => [v.id, v.label])) };
   const valid = lines.length > 0 && lines.every((l) => (l.partId || l.name.trim()) && l.priceSold !== "");
-  const usedIds = new Set(lines.map((l) => l.partId).filter(Boolean));
+  const usedIds = new Set(lines.flatMap((l) => l.ids ?? (l.partId ? [l.partId] : [])));
 
   function patch(key: number, changes: Partial<Line>) {
     setLines((prev) => prev.map((l) => (l.key === key ? { ...l, ...changes } : l)));
@@ -78,15 +91,19 @@ export function SaleForm({
   }
 
   function addFromInventory(group: Group) {
-    const partId = group.ids.find((id) => !usedIds.has(id));
-    if (!partId) return;
+    const free = group.ids.filter((id) => !usedIds.has(id));
+    if (free.length === 0) return;
     setLines((prev) => [
       ...prev,
       {
         key: nextKey.current++,
-        partId,
+        partId: free[0],
+        ids: free,
+        qty: 1,
         name: group.name,
         vehicleLabel: group.vehicle,
+        partTypeId: group.partTypeId,
+        imageUrl: group.imageUrl,
         sourceVehicleId: "",
         priceSold: Number(group.price) > 0 ? group.price : "",
       },
@@ -103,12 +120,12 @@ export function SaleForm({
         type="hidden"
         name="items"
         value={JSON.stringify(
-          lines.map((l) => ({
-            partId: l.partId,
-            name: l.partId ? undefined : l.name,
-            sourceVehicleId: l.partId ? undefined : l.sourceVehicleId,
-            priceSold: l.priceSold,
-          })),
+          // cada unidad vendida va como una pieza aparte, con el mismo precio
+          lines.flatMap((l): object[] =>
+            l.partId
+              ? (l.ids ?? [l.partId]).slice(0, l.qty).map((partId) => ({ partId, priceSold: l.priceSold }))
+              : [{ name: l.name, sourceVehicleId: l.sourceVehicleId, priceSold: l.priceSold }],
+          ),
         )}
       />
       <input type="hidden" name="employeeId" value={employee === NONE ? "" : employee} />
@@ -181,14 +198,63 @@ export function SaleForm({
           <div className="space-y-4">
             {lines.map((line) =>
               line.partId ? (
-                <div key={line.key} className="flex flex-wrap items-center gap-3 rounded-lg border bg-emerald-50/60 px-3 py-2 dark:bg-emerald-950/20">
-                  <PackageCheck className="size-4 text-emerald-600" />
-                  <div className="flex-1 min-w-48 text-sm">
-                    <p className="font-medium">{line.name}</p>
-                    <p className="text-xs text-muted-foreground">{line.vehicleLabel} · del inventario</p>
+                <div key={line.key} className="flex flex-wrap items-center gap-4 rounded-lg border bg-emerald-50/60 p-3 dark:bg-emerald-950/20">
+                  {/* la foto es solo para verificar que es la pieza correcta */}
+                  <div className="flex size-40 shrink-0 items-center justify-center overflow-hidden rounded-lg border bg-background text-muted-foreground">
+                    {line.imageUrl && line.partTypeId ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={partImageSrc(line.partTypeId, line.imageUrl) ?? ""}
+                        alt={line.name}
+                        className="size-full object-contain"
+                      />
+                    ) : (
+                      <div className="flex flex-col items-center gap-1 text-sm">
+                        <ImageOff className="size-7" />
+                        Sin foto
+                      </div>
+                    )}
                   </div>
+                  <div className="min-w-48 flex-1">
+                    <p className="flex items-center gap-2 text-lg font-semibold">
+                      <PackageCheck className="size-5 shrink-0 text-emerald-600" />
+                      {line.name}
+                    </p>
+                    <p className="text-sm text-muted-foreground">{line.vehicleLabel} · del inventario</p>
+                  </div>
+                  {line.ids && line.ids.length > 1 && (
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm leading-tight text-muted-foreground">
+                        Cantidad
+                        <br />({line.ids.length} disp.)
+                      </span>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="icon"
+                        className="size-12"
+                        disabled={line.qty <= 1}
+                        aria-label="Quitar una"
+                        onClick={() => patch(line.key, { qty: line.qty - 1 })}
+                      >
+                        <Minus className="size-6" />
+                      </Button>
+                      <span className="w-10 text-center text-2xl font-semibold">{line.qty}</span>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="icon"
+                        className="size-12"
+                        disabled={line.qty >= line.ids.length}
+                        aria-label="Agregar una"
+                        onClick={() => patch(line.key, { qty: line.qty + 1 })}
+                      >
+                        <Plus className="size-6" />
+                      </Button>
+                    </div>
+                  )}
                   <div className="flex items-center gap-1">
-                    <span className="text-muted-foreground">$</span>
+                    <span className="text-lg text-muted-foreground">$</span>
                     <Input
                       type="number"
                       step="0.01"
@@ -197,9 +263,14 @@ export function SaleForm({
                       autoFocus // al elegir la pieza, queda listo para escribir el precio
                       value={line.priceSold}
                       onChange={(e) => patch(line.key, { priceSold: e.target.value })}
-                      className="w-28"
+                      className="h-12 w-32 text-lg md:text-lg"
                       aria-label="Precio de venta"
                     />
+                    {line.qty > 1 && (
+                      <span className="whitespace-nowrap text-sm text-muted-foreground">
+                        c/u = {formatCurrency((Number(line.priceSold) || 0) * line.qty)}
+                      </span>
+                    )}
                   </div>
                   <Button
                     type="button"
@@ -277,7 +348,7 @@ export function SaleForm({
               variant="outline"
               size="sm"
               onClick={() =>
-                setLines((p) => [...p, { key: nextKey.current++, name: "", sourceVehicleId: "", priceSold: "" }])
+                setLines((p) => [...p, { key: nextKey.current++, name: "", qty: 1, sourceVehicleId: "", priceSold: "" }])
               }
             >
               <Plus className="size-4" />
