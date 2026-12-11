@@ -2,7 +2,7 @@
 
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { ImageOff } from "lucide-react";
+import { ImageOff, Minus, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { assignPartToVehicles } from "../actions";
 import { Button } from "@/components/ui/button";
@@ -22,6 +22,9 @@ const COND_OPTIONS = [
   ["USED_GOOD", "Buen estado"],
   ["FOR_PARTS", "Rota"],
 ] as const;
+
+const MAX_QTY = 50;
+const clampQty = (n: number) => Math.max(0, Math.min(MAX_QTY, Math.floor(n) || 0));
 
 const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
@@ -109,6 +112,7 @@ export function AssignByPart({
             partTypes={partTypes}
             value={typeId}
             onChange={chooseType}
+            initialZone="ALL"
             label="Escribe para buscar y toca la pieza"
           />
         </CardContent>
@@ -120,22 +124,24 @@ export function AssignByPart({
             <CardTitle>2. ¿Cuántas trae cada vehículo?</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div className="flex items-center gap-4 rounded-lg border p-3">
-              <div className="flex size-24 shrink-0 items-center justify-center overflow-hidden rounded-md border bg-muted/30 text-muted-foreground">
-                {selected.imageUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element
+            <div className="space-y-3 rounded-lg border p-3">
+              {selected.imageUrl ? (
+                <div className="flex h-[min(60vh,30rem)] min-h-72 items-center justify-center overflow-hidden rounded-md border bg-muted/30">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={partImageSrc(selected.id, selected.imageUrl) ?? ""}
                     alt={selected.name}
                     className="size-full object-contain"
                   />
-                ) : (
+                </div>
+              ) : (
+                <div className="flex h-24 items-center justify-center rounded-md border bg-muted/30 text-muted-foreground">
                   <ImageOff className="size-6" />
-                )}
-              </div>
+                </div>
+              )}
               <div>
-                <p className="text-base font-medium">{selected.name}</p>
-                <p className="text-xs text-muted-foreground">
+                <p className="text-xl font-semibold">{selected.name}</p>
+                <p className="text-sm text-muted-foreground">
                   {selected.imageUrl
                     ? "Confirma con la foto que es esta pieza."
                     : "Esta pieza aún no tiene foto (se sube en Piezas → Organizar tipos)."}
@@ -148,22 +154,22 @@ export function AssignByPart({
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Buscar vehículo…"
-                className="max-w-xs"
+                className="h-12 max-w-sm text-base md:text-base"
               />
-              <label className="flex items-center gap-2 text-sm text-muted-foreground">
-                <input type="checkbox" checked={hideHave} onChange={(e) => setHideHave(e.target.checked)} />
+              <label className="flex min-h-12 items-center gap-3 text-base text-muted-foreground">
+                <input type="checkbox" className="size-6" checked={hideHave} onChange={(e) => setHideHave(e.target.checked)} />
                 Ocultar los que ya la tienen ({hiddenCount})
               </label>
             </div>
 
-            <div className="max-h-[32rem] divide-y overflow-y-auto rounded-lg border">
+            <div className="max-h-[min(70vh,44rem)] divide-y overflow-y-auto rounded-lg border">
               {visible.map((v) => {
                 const c = counts[typeId]?.[v.id];
                 const r = rows[v.id] ?? { qty: 0, condition: "USED_GOOD" as Cond, size: "" };
                 return (
                   <div
                     key={v.id}
-                    className={`flex flex-wrap items-center gap-3 px-3 py-2 text-sm ${r.qty > 0 ? "bg-emerald-50 dark:bg-emerald-950/30" : ""}`}
+                    className={`flex flex-wrap items-center gap-3 px-3 py-3 text-base ${r.qty > 0 ? "bg-emerald-50 dark:bg-emerald-950/30" : ""}`}
                   >
                     <div className="min-w-48 flex-1">
                       <p>{v.label}</p>
@@ -174,26 +180,47 @@ export function AssignByPart({
                         </p>
                       )}
                     </div>
-                    <label className="flex items-center gap-1.5">
+                    <div className="flex items-center gap-1.5">
                       <span className="text-muted-foreground">Agregar</span>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="icon"
+                        className="size-12"
+                        disabled={r.qty === 0}
+                        aria-label={`Quitar una en ${v.label}`}
+                        onClick={() => setRow(v.id, { qty: clampQty(r.qty - 1) })}
+                      >
+                        <Minus className="size-6" />
+                      </Button>
                       <Input
                         type="number"
                         min={0}
-                        max={50}
+                        max={MAX_QTY}
                         value={r.qty}
-                        onChange={(e) =>
-                          setRow(v.id, { qty: Math.max(0, Math.min(50, Math.floor(Number(e.target.value)) || 0)) })
-                        }
-                        className="h-7 w-16 px-1.5 text-center"
+                        aria-label={`Cantidad en ${v.label}`}
+                        onChange={(e) => setRow(v.id, { qty: clampQty(Number(e.target.value)) })}
+                        className="h-12 w-14 px-1 text-center text-lg md:text-lg"
                       />
-                    </label>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="icon"
+                        className="size-12"
+                        disabled={r.qty >= MAX_QTY}
+                        aria-label={`Agregar una en ${v.label}`}
+                        onClick={() => setRow(v.id, { qty: clampQty(r.qty + 1) })}
+                      >
+                        <Plus className="size-6" />
+                      </Button>
+                    </div>
                     {selected && needsSize(selected.name) && (
                       <Input
                         value={r.size}
                         disabled={r.qty === 0}
                         onChange={(e) => setRow(v.id, { size: e.target.value })}
                         placeholder="Medida"
-                        className="h-7 w-28 px-1.5"
+                        className="h-12 w-32 px-2 text-base md:text-base"
                         maxLength={60}
                       />
                     )}
@@ -202,7 +229,7 @@ export function AssignByPart({
                         <Button
                           key={value}
                           type="button"
-                          size="xs"
+                          className="h-12 px-4 text-base"
                           disabled={r.qty === 0}
                           variant={r.condition === value ? "default" : "outline"}
                           onClick={() => setRow(v.id, { condition: value })}
@@ -223,9 +250,9 @@ export function AssignByPart({
               <p className="text-sm text-muted-foreground">
                 {totalUnits > 0
                   ? `${totalUnits} unidad${totalUnits === 1 ? "" : "es"} en ${pending.length} vehículo${pending.length === 1 ? "" : "s"}`
-                  : "Escribe la cantidad en los vehículos que la traen."}
+                  : "Toca + en los vehículos que la traen."}
               </p>
-              <Button type="button" disabled={isPending || totalUnits === 0} onClick={save}>
+              <Button type="button" className="h-14 px-10 text-lg" disabled={isPending || totalUnits === 0} onClick={save}>
                 {isPending ? "Guardando…" : "Guardar"}
               </Button>
             </div>

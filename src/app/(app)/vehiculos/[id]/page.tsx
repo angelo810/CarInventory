@@ -134,13 +134,15 @@ export default async function VehiculoDetailPage({
         </div>
       )}
 
-      <VehicleInventory
-        vehicleName={`${vehicle.brand} ${vehicle.model}`}
-        excludedIds={exclusions.map((x) => x.partTypeId)}
-        key={[...rows.values()].map((r) => `${r.partTypeId}:${r.available}:${r.sold}:${r.price}`).join("|")}
-        vehicleId={vehicle.id}
-        rows={[...rows.values()]}
-      />
+      <div id="inventario" className="scroll-mt-4">
+        <VehicleInventory
+          vehicleName={`${vehicle.brand} ${vehicle.model}`}
+          excludedIds={exclusions.map((x) => x.partTypeId)}
+          key={[...rows.values()].map((r) => `${r.partTypeId}:${r.available}:${r.sold}:${r.price}`).join("|")}
+          vehicleId={vehicle.id}
+          rows={[...rows.values()]}
+        />
+      </div>
 
       {vehicle.expenses.length > 0 && (
         <Card>

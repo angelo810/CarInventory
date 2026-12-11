@@ -27,7 +27,7 @@ const STALE_DAYS = 90;
 const ACTIONS = [
   { href: "/ventas/nueva", label: "Registrar venta", hint: "Anota lo que se vendió", icon: ShoppingCart, tone: "emerald" },
   { href: "/vehiculos/nuevo", label: "Registrar vehículo", hint: "Un auto nuevo para desarmar", icon: Car, tone: "sky" },
-  { href: "/piezas/nuevo", label: "Registrar pieza", hint: "Una pieza suelta al inventario", icon: PackagePlus, tone: "violet" },
+  { href: "/vehiculos/asignar", label: "Asignar piezas de vehículo", hint: "Marca las piezas que trae un auto", icon: PackagePlus, tone: "violet" },
   { href: "/vehiculos/por-pieza", label: "Asignar por pieza", hint: "Llena una pieza en varios autos", icon: ListChecks, tone: "amber" },
 ] as const;
 
@@ -157,7 +157,7 @@ export default async function DashboardPage() {
           hint="Ver inventario"
         />
         <Stat
-          href="/ventas"
+          href={`/ventas?from=${dateParam(startOfToday)}&to=${dateParam(startOfToday)}`}
           icon={Receipt}
           tone="emerald"
           label="Ventas hoy"

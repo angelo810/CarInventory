@@ -18,6 +18,9 @@ export const ZONES: { value: Exclude<ZoneKey, "OTHER">; label: string }[] = [
   { value: "COMPLETE", label: "Completo" },
 ];
 
+// botones grandes: la app se usa sobre todo en tablet
+const zoneButton = "h-12 px-4 text-base";
+
 const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
 /** Selector de tipo de pieza por zona + búsqueda, usado en Nueva pieza y Editar pieza. */
@@ -31,30 +34,37 @@ export function PartTypePicker({
   partTypes: PartTypeOption[];
   value: string;
   onChange: (id: string) => void;
-  initialZone?: ZoneKey;
+  initialZone?: ZoneKey | "ALL"; // "ALL" = buscar en todas las zonas
   label?: string;
 }) {
-  const [zone, setZone] = useState<ZoneKey>(initialZone);
+  const [zone, setZone] = useState<ZoneKey | "ALL">(initialZone);
   const [filter, setFilter] = useState("");
 
   const tokens = norm(filter).split(/\s+/).filter(Boolean);
   const visible = partTypes
-    .filter((pt) => (zone === "OTHER" ? !pt.zone : pt.zone === zone))
+    .filter((pt) => zone === "ALL" || (zone === "OTHER" ? !pt.zone : pt.zone === zone))
     .filter((pt) => {
       const n = norm(pt.name);
       return tokens.every((t) => n.includes(t));
     });
+  if (zone === "ALL") visible.sort((a, b) => a.name.localeCompare(b.name, "es"));
+  const zoneLabel = (z: PartTypeOption["zone"]) => ZONES.find((x) => x.value === z)?.label ?? "Otras";
   const selected = partTypes.find((pt) => pt.id === value);
 
   return (
     <div className="space-y-2">
       <Label>{label}</Label>
       <div className="flex flex-wrap gap-2">
+        {/* conserva lo escrito, para repetir la búsqueda en todo */}
+        <Button type="button" className={zoneButton} variant={zone === "ALL" ? "default" : "outline"} onClick={() => setZone("ALL")}>
+          Todas
+          <span className="ml-1.5 text-sm opacity-70">{partTypes.length}</span>
+        </Button>
         {ZONES.map((z) => (
           <Button
             key={z.value}
             type="button"
-            size="sm"
+            className={zoneButton}
             variant={zone === z.value ? "default" : "outline"}
             onClick={() => {
               setZone(z.value);
@@ -62,12 +72,12 @@ export function PartTypePicker({
             }}
           >
             {z.label}
-            <span className="ml-1 text-xs opacity-70">{partTypes.filter((pt) => pt.zone === z.value).length}</span>
+            <span className="ml-1.5 text-sm opacity-70">{partTypes.filter((pt) => pt.zone === z.value).length}</span>
           </Button>
         ))}
         <Button
           type="button"
-          size="sm"
+          className={zoneButton}
           variant={zone === "OTHER" ? "default" : "outline"}
           onClick={() => {
             setZone("OTHER");
@@ -75,28 +85,32 @@ export function PartTypePicker({
           }}
         >
           Otras
-          <span className="ml-1 text-xs opacity-70">{partTypes.filter((pt) => !pt.zone).length}</span>
+          <span className="ml-1.5 text-sm opacity-70">{partTypes.filter((pt) => !pt.zone).length}</span>
         </Button>
       </div>
 
       <Input
         value={filter}
         onChange={(e) => setFilter(e.target.value)}
-        placeholder={`Buscar en ${zone === "OTHER" ? "otras" : ZONES.find((z) => z.value === zone)?.label.toLowerCase()}… (ej: faro, lh, espejo)`}
+        placeholder={`Buscar en ${zone === "ALL" ? "todas las piezas" : zone === "OTHER" ? "otras" : zoneLabel(zone).toLowerCase()}… (ej: faro, lh, espejo)`}
         autoComplete="off"
+        className="h-14 text-lg md:text-lg"
       />
-      <div className="max-h-64 overflow-y-auto rounded-lg border">
+      <div className="max-h-[min(60vh,34rem)] divide-y overflow-y-auto rounded-lg border">
         {visible.map((pt) => (
           <button
             key={pt.id}
             type="button"
             onClick={() => onChange(pt.id)}
-            className={`flex w-full items-center justify-between px-3 py-2 text-left text-sm hover:bg-muted ${
+            className={`flex min-h-14 w-full items-center justify-between gap-3 px-4 py-3 text-left text-lg hover:bg-muted active:bg-muted ${
               pt.id === value ? "bg-muted font-medium" : ""
             }`}
           >
             <span>{pt.name}</span>
-            {pt.id === value && <Check className="size-4" />}
+            <span className="flex items-center gap-2">
+              {zone === "ALL" && <span className="text-sm font-normal text-muted-foreground">{zoneLabel(pt.zone)}</span>}
+              {pt.id === value && <Check className="size-6" />}
+            </span>
           </button>
         ))}
         {visible.length === 0 && (

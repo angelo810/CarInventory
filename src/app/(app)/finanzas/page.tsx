@@ -20,6 +20,8 @@ import {
 } from "@/lib/finance";
 import { ExpenseForm } from "./expense-form";
 import { MonthlySalesChart } from "./monthly-sales-chart";
+import { BothBusinesses } from "./both-businesses";
+import { BUSINESS_LABELS } from "@/lib/business-shared";
 
 const ZONE_LABELS: Record<string, string> = {
   INTERIOR: "Interior",
@@ -45,9 +47,10 @@ function parseDay(value?: string, endOfDay = false) {
 export default async function FinanzasPage({
   searchParams,
 }: {
-  searchParams: Promise<{ vehicleId?: string; from?: string; to?: string; year?: string }>;
+  searchParams: Promise<{ vehicleId?: string; from?: string; to?: string; year?: string; resumen?: string }>;
 }) {
-  const { vehicleId, from, to, year } = await searchParams;
+  const { vehicleId, from, to, year, resumen } = await searchParams;
+  const summaryView = resumen === "anio" || resumen === "mes" ? resumen : "todo";
   const period = currentMonthPeriod();
   const yearNum = year && /^\d{4}$/.test(year) ? Number(year) : undefined;
   // Con un año elegido, el rango es todo ese año; Desde/Hasta (si se llenan) lo acotan.
@@ -104,11 +107,20 @@ export default async function FinanzasPage({
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Finanzas</h1>
-        <p className="text-sm text-muted-foreground">Resumen del mes actual, rentabilidad por vehículo y gastos.</p>
+        <p className="text-sm text-muted-foreground">Resumen de tus negocios, rentabilidad por vehículo y gastos.</p>
       </div>
 
+      <BothBusinesses view={summaryView} />
+
+      <h2 className="border-t pt-6 text-xl font-semibold">{BUSINESS_LABELS[business]}: mes actual</h2>
+
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
-        <Kpi label="Ingresos (mes)" value={formatCurrency(summary.income)} />
+        <Kpi
+          label="Ingresos (mes)"
+          value={formatCurrency(summary.income)}
+          href={`/ventas?vista=ventas&from=${dayParam(period.from)}&to=${dayParam(new Date(period.to.getTime() - 86400000))}`}
+          hint="Ver las ventas del mes →"
+        />
         <Kpi label="Costos (vehículos + desmantelaje)" value={formatCurrency(summary.totalCosts)} />
         <Kpi label="Gastos operativos" value={formatCurrency(summary.operatingExpenses)} />
         <Kpi label={`Comisión ${COMMISSION_RATE * 100}% (mes)`} value={formatCurrency(summary.commission)} />
@@ -435,9 +447,27 @@ export default async function FinanzasPage({
   );
 }
 
-function Kpi({ label, value, tone }: { label: string; value: string; tone?: "positive" | "negative" }) {
-  return (
-    <Card>
+// fecha en formato AAAA-MM-DD, como la esperan los filtros de Ventas
+function dayParam(d: Date) {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+function Kpi({
+  label,
+  value,
+  tone,
+  href,
+  hint,
+}: {
+  label: string;
+  value: string;
+  tone?: "positive" | "negative";
+  href?: string; // si lo tiene, todo el cuadro se puede tocar
+  hint?: string;
+}) {
+  const card = (
+    <Card className={href ? "h-full transition group-hover:bg-muted/50 group-hover:ring-foreground/30" : undefined}>
       <CardContent className="pt-6">
         <p className="text-sm text-muted-foreground">{label}</p>
         <p
@@ -447,7 +477,14 @@ function Kpi({ label, value, tone }: { label: string; value: string; tone?: "pos
         >
           {value}
         </p>
+        {hint && <p className="mt-1 text-sm font-medium text-sky-700 dark:text-sky-300">{hint}</p>}
       </CardContent>
     </Card>
+  );
+  if (!href) return card;
+  return (
+    <Link href={href} className="group rounded-xl">
+      {card}
+    </Link>
   );
 }

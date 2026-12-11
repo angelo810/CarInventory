@@ -16,6 +16,7 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "CarInventory",
   description: "Inventario, ventas y finanzas para desarmaduría de vehículos",
+  appleWebApp: { capable: true, title: "CarInventory" },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

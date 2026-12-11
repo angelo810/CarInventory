@@ -47,6 +47,7 @@ export function SaleForm({
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<Group[]>([]);
   const [searching, setSearching] = useState(false);
+  const [resultsOpen, setResultsOpen] = useState(false); // la lista flotante de resultados
   const debounce = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const total = useMemo(() => lines.reduce((s, l) => s + (Number(l.priceSold) || 0), 0), [lines]);
@@ -60,6 +61,7 @@ export function SaleForm({
 
   function onQuery(value: string) {
     setQuery(value);
+    setResultsOpen(true);
     if (debounce.current) clearTimeout(debounce.current);
     if (!value.trim()) {
       setResults([]);
@@ -89,6 +91,10 @@ export function SaleForm({
         priceSold: Number(group.price) > 0 ? group.price : "",
       },
     ]);
+    // se cierra la búsqueda para que no tape la fila donde se pone el precio
+    setQuery("");
+    setResults([]);
+    setResultsOpen(false);
   }
 
   return (
@@ -107,7 +113,8 @@ export function SaleForm({
       />
       <input type="hidden" name="employeeId" value={employee === NONE ? "" : employee} />
 
-      <Card>
+      {/* overflow-visible: la lista de resultados sobresale del recuadro en vez de cortarse */}
+      <Card className="overflow-visible">
         <CardHeader>
           <CardTitle>Piezas vendidas</CardTitle>
           <p className="text-sm text-muted-foreground">
@@ -116,7 +123,16 @@ export function SaleForm({
           </p>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div className="relative">
+          <div
+            className="relative"
+            onFocus={() => setResultsOpen(true)}
+            onBlur={(e) => {
+              if (!e.currentTarget.contains(e.relatedTarget)) setResultsOpen(false);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") setResultsOpen(false);
+            }}
+          >
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
             <Input
               value={query}
@@ -127,8 +143,11 @@ export function SaleForm({
             {searching && (
               <Loader2 className="absolute right-3 top-1/2 -translate-y-1/2 size-4 animate-spin text-muted-foreground" />
             )}
-            {query.trim() && !searching && (
-              <div className="absolute z-10 mt-1 w-full max-h-72 overflow-y-auto rounded-md border bg-popover shadow-md">
+            {resultsOpen && query.trim() && !searching && (
+              <div
+                className="absolute z-50 mt-1 w-full max-h-[min(65vh,36rem)] overflow-y-auto rounded-md border bg-popover shadow-lg"
+                onMouseDown={(e) => e.preventDefault()} // que el buscador no pierda el foco antes del clic
+              >
                 {results.map((g) => {
                   const free = g.ids.filter((id) => !usedIds.has(id)).length;
                   return (
@@ -139,7 +158,7 @@ export function SaleForm({
                       onClick={() => {
                         addFromInventory(g);
                       }}
-                      className="flex w-full items-center justify-between gap-3 px-3 py-2 text-left text-sm hover:bg-accent disabled:opacity-50"
+                      className="flex w-full items-center justify-between gap-3 px-3 py-2.5 text-left text-sm hover:bg-accent disabled:opacity-50"
                     >
                       <span>
                         {g.name}
@@ -175,6 +194,7 @@ export function SaleForm({
                       step="0.01"
                       min="0"
                       placeholder="Precio"
+                      autoFocus // al elegir la pieza, queda listo para escribir el precio
                       value={line.priceSold}
                       onChange={(e) => patch(line.key, { priceSold: e.target.value })}
                       className="w-28"

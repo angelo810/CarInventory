@@ -30,5 +30,6 @@ export default auth((req) => {
 });
 
 export const config = {
-  matcher: ["/((?!api/auth|_next/static|_next/image|favicon.ico).*)"],
+  // el icono y el manifest van sin sesión: la tablet los pide así al agregar la app a la pantalla de inicio
+  matcher: ["/((?!api/auth|_next/static|_next/image|favicon.ico|manifest.webmanifest|icon-192.png|icon-512.png|apple-icon).*)"],
 };

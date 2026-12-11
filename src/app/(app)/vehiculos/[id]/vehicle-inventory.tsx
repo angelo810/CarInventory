@@ -768,13 +768,24 @@ export function VehicleInventory({
                 </DialogDescription>
               </DialogHeader>
               <p className="text-base font-medium">{confirmTarget.name}</p>
-              <label className="flex items-center gap-2 text-sm">
+              <div className="flex items-center gap-2 text-sm">
                 Cantidad
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="size-11"
+                  disabled={confirmQty <= 1}
+                  aria-label="Quitar una"
+                  onClick={() => setConfirmQty((q) => Math.max(1, q - 1))}
+                >
+                  <Minus className="size-5" />
+                </Button>
                 <Input
                   type="number"
                   min={1}
                   max={200}
                   value={confirmQty}
+                  aria-label="Cantidad"
                   onChange={(e) => setConfirmQty(Math.max(1, Math.min(200, Math.floor(Number(e.target.value)) || 1)))}
                   onKeyDown={(e) => {
                     if (e.key === "Enter") {
@@ -782,10 +793,19 @@ export function VehicleInventory({
                       save({ partTypeId: confirmTarget.partTypeId, qty: confirmQty, condition: confirmCond, size: confirmSize });
                     }
                   }}
-                  className="w-20"
-                  autoFocus
+                  className="h-11 w-16 text-center text-lg [appearance:textfield] md:text-lg [&::-webkit-inner-spin-button]:appearance-none"
                 />
-              </label>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="size-11"
+                  disabled={confirmQty >= 200}
+                  aria-label="Agregar una"
+                  onClick={() => setConfirmQty((q) => Math.min(200, q + 1))}
+                >
+                  <Plus className="size-5" />
+                </Button>
+              </div>
               {needsSize(confirmTarget.name) && (
                 <label className="flex items-center gap-2 text-sm">
                   Medida
@@ -833,6 +853,7 @@ export function VehicleInventory({
                   type="button"
                   className="h-14 text-lg font-semibold"
                   disabled={isPending}
+                  autoFocus
                   onClick={() => save({ partTypeId: confirmTarget.partTypeId, qty: confirmQty, condition: confirmCond, size: confirmSize })}
                 >
                   {isPending ? "Guardando…" : "Guardar"}
