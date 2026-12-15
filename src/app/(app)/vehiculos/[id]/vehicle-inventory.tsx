@@ -722,7 +722,7 @@ export function VehicleInventory({
                 <DialogTitle>¿Esta es la pieza que quieres agregar?</DialogTitle>
                 <DialogDescription>Revisa la foto para confirmar que es esa. Se agrega a {vehicleName}.</DialogDescription>
               </DialogHeader>
-              <div className="flex h-[min(60vh,34rem)] min-h-[22rem] items-center justify-center overflow-hidden rounded-lg border bg-muted/30">
+              <div className="flex h-[min(42dvh,30rem)] min-h-40 items-center justify-center overflow-hidden rounded-lg border bg-muted/30">
                 {confirmTarget.imageUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img src={partImageSrc(confirmTarget.partTypeId, confirmTarget.imageUrl) ?? ""} alt={confirmTarget.name} className="h-full w-full object-contain" />
@@ -734,7 +734,7 @@ export function VehicleInventory({
                   </div>
                 )}
               </div>
-              <p className="text-2xl font-semibold">{confirmTarget.name}</p>
+              <p className="text-xl font-semibold md:text-2xl">{confirmTarget.name}</p>
               <div className="grid grid-cols-1 gap-3 pt-2 sm:grid-cols-3">
                 <Button
                   type="button"
